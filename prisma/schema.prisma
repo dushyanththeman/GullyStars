@@ -1,0 +1,326 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id                 String              @id @default(cuid())
+  name               String
+  email              String              @unique
+  password_hash      String
+  avatar_url         String?
+  role               Role                @default(PLAYER)
+  bio                String?
+  created_at         DateTime            @default(now())
+  follows            Follow[]            @relation("FollowFollower")
+  match_availability MatchAvailability[]
+  notifications      Notification[]
+  player_stats       PlayerStat[]
+  posts              Post[]
+  reactions          Reaction[]
+  memberships        TeamMembership[]
+  captain_teams      Team[]              @relation("TeamCaptain")
+  tournaments        Tournament[]        @relation("TournamentOrganiser")
+  training_rsvps     TrainingRSVP[]
+  training_sessions  TrainingSession[]   @relation("TrainingCreator")
+
+  @@map("users")
+}
+
+model Team {
+  id                String            @id @default(cuid())
+  name              String
+  sport             Sport
+  description       String?
+  logo_url          String?
+  visibility        Visibility        @default(PUBLIC)
+  captain_id        String
+  city              String
+  created_at        DateTime          @default(now())
+  matches_team_a    Match[]           @relation("MatchTeamA")
+  matches_team_b    Match[]           @relation("MatchTeamB")
+  player_stats      PlayerStat[]
+  posts             Post[]
+  standings         Standing[]
+  memberships       TeamMembership[]
+  captain           User              @relation("TeamCaptain", fields: [captain_id], references: [id])
+  tournament_teams  TournamentTeam[]
+  training_sessions TrainingSession[]
+
+  @@map("teams")
+}
+
+model TeamMembership {
+  id        String           @id @default(cuid())
+  team_id   String
+  user_id   String
+  status    MembershipStatus @default(PENDING)
+  joined_at DateTime?        @default(now())
+  team      Team             @relation(fields: [team_id], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([team_id, user_id])
+  @@map("team_memberships")
+}
+
+model TrainingSession {
+  id         String         @id @default(cuid())
+  team_id    String
+  created_by String
+  title      String
+  date       DateTime
+  time       String
+  location   String
+  notes      String?
+  created_at DateTime       @default(now())
+  rsvps      TrainingRSVP[]
+  creator    User           @relation("TrainingCreator", fields: [created_by], references: [id])
+  team       Team           @relation(fields: [team_id], references: [id], onDelete: Cascade)
+
+  @@map("training_sessions")
+}
+
+model TrainingRSVP {
+  id         String          @id @default(cuid())
+  session_id String
+  user_id    String
+  response   RSVPResponse
+  session    TrainingSession @relation(fields: [session_id], references: [id], onDelete: Cascade)
+  user       User            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([session_id, user_id])
+  @@map("training_rsvps")
+}
+
+model Match {
+  id            String              @id @default(cuid())
+  team_a_id     String
+  team_b_id     String
+  tournament_id String?
+  date          DateTime
+  venue         String
+  sport         Sport
+  status        MatchStatus         @default(SCHEDULED)
+  score_a       Int?
+  score_b       Int?
+  ai_summary    String?
+  created_at    DateTime            @default(now())
+  availability  MatchAvailability[]
+  team_a        Team                @relation("MatchTeamA", fields: [team_a_id], references: [id])
+  team_b        Team                @relation("MatchTeamB", fields: [team_b_id], references: [id])
+  tournament    Tournament?         @relation(fields: [tournament_id], references: [id])
+  player_stats  PlayerStat[]
+
+  @@map("matches")
+}
+
+model MatchAvailability {
+  id        String       @id @default(cuid())
+  match_id  String
+  user_id   String
+  available RSVPResponse
+  match     Match        @relation(fields: [match_id], references: [id], onDelete: Cascade)
+  user      User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([match_id, user_id])
+  @@map("match_availability")
+}
+
+model Post {
+  id         String     @id @default(cuid())
+  team_id    String
+  author_id  String
+  caption    String
+  media_urls String[]
+  media_type MediaType
+  created_at DateTime   @default(now())
+  author     User       @relation(fields: [author_id], references: [id])
+  team       Team       @relation(fields: [team_id], references: [id], onDelete: Cascade)
+  reactions  Reaction[]
+
+  @@map("posts")
+}
+
+model Reaction {
+  id      String        @id @default(cuid())
+  post_id String
+  user_id String
+  emoji   ReactionEmoji
+  post    Post          @relation(fields: [post_id], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([post_id, user_id])
+  @@map("reactions")
+}
+
+model Tournament {
+  id           String           @id @default(cuid())
+  name         String
+  sport        Sport
+  format       TournamentFormat
+  organiser_id String
+  status       TournamentStatus @default(DRAFT)
+  city         String
+  start_date   DateTime
+  end_date     DateTime
+  created_at   DateTime         @default(now())
+  matches      Match[]
+  standings    Standing[]
+  teams        TournamentTeam[]
+  organiser    User             @relation("TournamentOrganiser", fields: [organiser_id], references: [id])
+
+  @@map("tournaments")
+}
+
+model TournamentTeam {
+  id            String           @id @default(cuid())
+  tournament_id String
+  team_id       String
+  status        MembershipStatus @default(APPROVED)
+  applied_at    DateTime         @default(now())
+  team          Team             @relation(fields: [team_id], references: [id], onDelete: Cascade)
+  tournament    Tournament       @relation(fields: [tournament_id], references: [id], onDelete: Cascade)
+
+  @@unique([tournament_id, team_id])
+  @@map("tournament_teams")
+}
+
+model Standing {
+  id              String     @id @default(cuid())
+  tournament_id   String
+  team_id         String
+  played          Int        @default(0)
+  won             Int        @default(0)
+  lost            Int        @default(0)
+  drawn           Int        @default(0)
+  points          Int        @default(0)
+  goal_difference Int        @default(0)
+  team            Team       @relation(fields: [team_id], references: [id], onDelete: Cascade)
+  tournament      Tournament @relation(fields: [tournament_id], references: [id], onDelete: Cascade)
+
+  @@unique([tournament_id, team_id])
+  @@map("standings")
+}
+
+model PlayerStat {
+  id                    String  @id @default(cuid())
+  user_id               String
+  team_id               String
+  sport                 Sport
+  match_id              String?
+  cricket_runs          Int?
+  cricket_wickets       Int?
+  cricket_catches       Int?
+  cricket_stumpings     Int?
+  football_goals        Int?
+  football_assists      Int?
+  football_yellow_cards Int?
+  football_red_cards    Int?
+  football_clean_sheets Int?
+  basketball_points     Int?
+  basketball_rebounds   Int?
+  basketball_assists    Int?
+  basketball_steals     Int?
+  basketball_blocks     Int?
+  match                 Match?  @relation(fields: [match_id], references: [id], onDelete: Cascade)
+  team                  Team    @relation(fields: [team_id], references: [id], onDelete: Cascade)
+  user                  User    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("player_stats")
+}
+
+model Follow {
+  id          String           @id @default(cuid())
+  follower_id String
+  entity_type FollowEntityType
+  entity_id   String
+  created_at  DateTime         @default(now())
+  follower    User             @relation("FollowFollower", fields: [follower_id], references: [id], onDelete: Cascade)
+
+  @@unique([follower_id, entity_type, entity_id])
+  @@map("follows")
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  user_id    String
+  type       String
+  title      String
+  body       String
+  read       Boolean  @default(false)
+  link       String?
+  created_at DateTime @default(now())
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+enum Role {
+  PLAYER
+  CAPTAIN
+  ORGANISER
+  FAN
+}
+
+enum Sport {
+  CRICKET
+  FOOTBALL
+  BASKETBALL
+}
+
+enum Visibility {
+  PUBLIC
+  INVITE_ONLY
+}
+
+enum RSVPResponse {
+  GOING
+  NOT_GOING
+  MAYBE
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum ReactionEmoji {
+  FIRE
+  HEART
+  CLAP
+  GOAT
+}
+
+enum TournamentFormat {
+  ROUND_ROBIN
+  KNOCKOUT
+}
+
+enum TournamentStatus {
+  DRAFT
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum MatchStatus {
+  SCHEDULED
+  LIVE
+  COMPLETED
+}
+
+enum MembershipStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum FollowEntityType {
+  TEAM
+  TOURNAMENT
+}

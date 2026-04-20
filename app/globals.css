@@ -1,27 +1,40 @@
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #0A0A0A;
+  --surface: #141414;
+  --surface-2: #1E1E1E;
+  --accent-green: #AAFF00;
+  --accent-orange: #FF6B00;
+  --accent-purple: #8B5CF6;
+  --text-primary: #FFFFFF;
+  --text-secondary: #888888;
+  --border: #2A2A2A;
+  --radius: 12px;
+  --radius-lg: 20px;
+  --sport-cricket: #AAFF00;
+  --sport-football: #FF6B00;
+  --sport-basketball: #8B5CF6;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+* { box-sizing: border-box; margin: 0; padding: 0; }
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: 'DM Sans', sans-serif;
+  max-width: 390px;
+  margin: 0 auto;
+  min-height: 100vh;
+  overflow-x: hidden;
 }
+h1, h2, .display { font-family: 'Bebas Neue', cursive; }
 
-@layer utilities {
-  .text-balance {
-    text-wrap: balance;
-  }
+@keyframes pulse-dark {
+  0%, 100% { background: var(--surface); }
+  50% { background: var(--surface-2); }
 }
+.skeleton { animation: pulse-dark 1.5s ease-in-out infinite; border-radius: var(--radius); }
